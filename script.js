@@ -1,23 +1,95 @@
-//Parallax 
-let pyro = document.querySelector(".layer1");
-let hydro = document.querySelector(".layer2");
-let anemo = document.querySelector(".layer3");
-let electro = document.querySelector(".layer4");
-let dendro = document.querySelector(".layer5");
-let cryo = document.querySelector(".layer6");
-let geo = document.querySelector(".layer7");
+const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
-window.addEventListener('scroll', ()=>{
-    let value = window.scrollY;
-    
-    pyro.style.transform = `translateY(${value * 1.5}px)`;
-    hydro.style.transform = `translateY(${value * -1.5}px)`;
-    anemo.style.transform = `translateY(${value * 1.5}px)`;
-    electro.style.transform = `translateY(${value * -1.5}px)`;
-    dendro.style.transform = `translateY(${value * 1.5}px)`;
-    cryo.style.transform = `translateY(${value * -1.5}px)`;
-    geo.style.transform = `translateY(${value * 1.5}px)`;
+// Loading screen: the seven elements fill left to right, then fade out.
+const loader = document.getElementById('loader');
+(function runLoader() {
+    let seen = false;
+    try { seen = sessionStorage.getItem('loaderSeen'); } catch (e) {}
+    if (reduceMotion || seen || location.hash) { loader.remove(); return; }
+
+    const scene = document.getElementById('scene-image');
+    const start = performance.now();
+    const DURATION = 2200;
+    let finished = false;
+    function finish() {
+        if (finished) return;
+        finished = true;
+        loader.classList.add('is-done');
+        try { sessionStorage.setItem('loaderSeen', '1'); } catch (e) {}
+        setTimeout(() => loader.remove(), 700);
+    }
+    function step(now) {
+        if (finished) return;
+        const time = Math.min((now - start) / DURATION, 1);
+        const progress = scene.complete ? time : Math.min(time, 0.85);
+        loader.style.setProperty('--progress', progress);
+        if (progress === 1) finish(); else requestAnimationFrame(step);
+    }
+    requestAnimationFrame(step);
+    loader.addEventListener('click', finish);
+    setTimeout(finish, 6000); // never trap the visitor on a slow connection
+})();
+
+// Smooth scrolling (Lenis). Without it the page falls back to native scrolling.
+const lenis = (!reduceMotion && window.Lenis) ? new Lenis({ lerp: 0.09 }) : null;
+if (lenis) {
+    const raf = time => { lenis.raf(time); requestAnimationFrame(raf); };
+    requestAnimationFrame(raf);
+}
+document.querySelectorAll('a[href^="#"]').forEach(link => {
+    link.addEventListener('click', event => {
+        const target = document.querySelector(link.getAttribute('href'));
+        if (!target) return;
+        event.preventDefault();
+        if (lenis) lenis.scrollTo(target, { offset: -96 });
+        else target.scrollIntoView();
+    });
 });
+
+// Animated scene: parallax, drifting motes and glints on the water.
+(function animateScene() {
+    if (reduceMotion) return;
+    const scene = document.querySelector('.scene');
+    const canvas = document.getElementById('motes');
+    const ctx = canvas.getContext('2d');
+    const W = canvas.width = 1100, H = canvas.height = 619;
+    const styles = getComputedStyle(document.documentElement);
+    const light = styles.getPropertyValue('--color-light').trim();
+    const gold = styles.getPropertyValue('--color-accent').trim();
+    const rand = (min, max) => min + Math.random() * (max - min);
+    const motes = Array.from({ length: 45 }, () => ({ x: rand(0, W), y: rand(0, H), r: rand(1, 3), vx: rand(8, 26), phase: rand(0, 6.3) }));
+    // Glints sit on the river, to the right of the city (image coordinates).
+    const glints = Array.from({ length: 40 }, () => ({ x: rand(850, 1080), y: rand(260, 370), phase: rand(0, 6.3) }))
+        .concat(Array.from({ length: 30 }, () => ({ x: rand(380, 760), y: rand(320, 410), phase: rand(0, 6.3) })));
+
+    let visible = true, last = 0;
+    new IntersectionObserver(([entry]) => { visible = entry.isIntersecting; }).observe(canvas.closest('.hero'));
+
+    function frame(now) {
+        requestAnimationFrame(frame);
+        const dt = Math.min((now - last) / 1000, 0.05);
+        last = now;
+        if (!visible) return;
+        scene.style.transform = `translateY(${window.scrollY * 0.3}px)`;
+        ctx.clearRect(0, 0, W, H);
+        const t = now / 1000;
+        ctx.fillStyle = light;
+        glints.forEach(g => {
+            ctx.globalAlpha = Math.max(0, Math.sin(t * 2.2 + g.phase)) ** 6;
+            ctx.fillRect(g.x, g.y, 6, 1.5);
+        });
+        ctx.fillStyle = gold;
+        motes.forEach(m => {
+            m.x = (m.x + m.vx * dt) % W;
+            m.y = (m.y - m.vx * 0.3 * dt + H) % H;
+            ctx.globalAlpha = 0.35 + 0.5 * Math.abs(Math.sin(t + m.phase));
+            ctx.beginPath();
+            ctx.arc(m.x, m.y + Math.sin(t + m.phase) * 6, m.r, 0, Math.PI * 2);
+            ctx.fill();
+        });
+    }
+    requestAnimationFrame(frame);
+})();
 
 //Project data
 const contentData = {
@@ -253,55 +325,34 @@ const contentData = {
 
 function createProjectHTML(project) {
     return `
-        <div class="showproject">
+        <article class="showproject">
             <div class="project-image">
-                <img src="${project.image}">
+                <img src="${project.image}" alt="${project.title} screenshot" loading="lazy">
             </div>
-            <div class="project-info">
-                <div class="project-title">
-                    <h4>${project.title}</h4>
-                </div>
-                <div class="project-desc">
-                    <span>${project.short_desc}</span>
-                </div>
-                <div class="project-button">
-                    <button class="learn-more" data-id="${project.id}">
-                        <span class="circle" aria-hidden="true">
-                            <span class="icon arrow"></span>
-                        </span>
-                        <span class="button-text">Details</span>
-                    </button>
-                </div>
+            <div class="quest">
+                <h3>${project.title}</h3>
+                <p>${project.short_desc}</p>
+                <a class="btn" href="project-details.html?id=${project.id}">View details</a>
             </div>
-        </div>
+        </article>
     `;
 }
 
-// Function to generate HTML for Tech Stack and Tools
 function createTechStackToolsHTML(item) {
     return `
         <div class="showtech-tools">
-            <div class="tech-tools-image">
-                <img src="${item.image}">
-            </div>
-            <div class="tech-tools-info">
-                <div class="tech-tools-title">
-                    <h4>${item.title}</h4>
-                </div>
-            </div>
+            <img src="${item.image}" alt="" loading="lazy">
+            <h4>${item.title}</h4>
         </div>
     `;
 }
 
-// Function to generate HTML for Certificates
 function createCertificateHTML(item) {
+    const name = item.image.split('/').pop().replace(/\.\w+$/, '');
     return `
-        <div class="certificate-item">
-            <div class="certificate-image-container">
-                <img src="${item.image}" alt="Certificate" class="certificate-image">
-                <div class="overlay-text">View Certificate</div>
-            </div>
-        </div>
+        <button class="certificate-item" aria-label="View ${name}">
+            <img src="${item.image}" alt="${name}" class="certificate-image" loading="lazy">
+        </button>
     `;
 }
 
@@ -332,14 +383,6 @@ function displayContent(tab) {
             container.insertAdjacentHTML('beforeend', itemHTML);
         });
 
-        document.querySelectorAll('.certificate-image').forEach(image => {
-            image.addEventListener('click', () => {
-                const modal = document.getElementById('modal-wrapper');
-                const modalImg = document.getElementById('modal-image');
-                modal.style.display = 'block';
-                modalImg.src = image.src;
-            });
-        });
     } else if (tab === 'Techstack' || tab === 'Tools') {
         data.forEach(item => {
             const itemHTML = createTechStackToolsHTML(item);
@@ -358,17 +401,26 @@ function displayContent(tab) {
     }
 }
 
+const modal = document.getElementById('modal-wrapper');
+
+function closeModal() {
+    modal.classList.remove('is-open');
+    if (lenis) lenis.start();
+}
+
 // Delegated click handling so it keeps working after the container is re-rendered
 document.getElementById('showproject-container').addEventListener('click', (event) => {
-    const learnMoreBtn = event.target.closest('.learn-more');
-    if (learnMoreBtn) {
-        const projectId = learnMoreBtn.getAttribute('data-id');
-        window.location.href = `project-details.html?id=${projectId}`;
+    const certificate = event.target.closest('.certificate-item');
+    if (certificate) {
+        const image = certificate.querySelector('img');
+        document.getElementById('modal-image').src = image.src;
+        document.getElementById('modal-image').alt = image.alt;
+        modal.classList.add('is-open');
+        if (lenis) lenis.stop();
         return;
     }
 
-    const toggleBtn = event.target.closest('.toggle-projects-btn');
-    if (toggleBtn) {
+    if (event.target.closest('.toggle-projects-btn')) {
         isProjectExpanded = !isProjectExpanded;
         displayContent('project');
     }
@@ -387,19 +439,11 @@ document.querySelectorAll('.tab-button').forEach(button => {
     });
 });
 
-// Close the modal when the close button is clicked
-document.querySelector('.close').addEventListener('click', () => {
-    document.getElementById('modal-wrapper').style.display = 'none';
+modal.addEventListener('click', event => {
+    if (event.target === modal || event.target.closest('.close')) closeModal();
+});
+document.addEventListener('keydown', event => {
+    if (event.key === 'Escape') closeModal();
 });
 
-window.onclick = function(event) {
-    const modalWrapper = document.getElementById('modal-wrapper');
-    if (event.target == modalWrapper) {
-        modalWrapper.style.display = "none";
-    }
-};
-
-// Load default content (Projects) on page load
-document.addEventListener('DOMContentLoaded', () => {
-    displayContent('project');
-});
+displayContent('project');
