@@ -11,6 +11,7 @@
   --color-accent: oklch(78% 0.13 75);
   --color-accent-ink: oklch(24% 0.05 265);
   --color-light: oklch(98% 0.04 90);
+  --color-blue: oklch(52% 0.17 255);
   --color-focus: oklch(50% 0.16 255);
 
   --font-display: "Cormorant Garamond", Georgia, serif;

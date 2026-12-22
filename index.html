@@ -26,6 +26,23 @@
             <a href="#Contact">Contact</a>
         </div>
     </nav>
+    <div class="dock" id="music" role="group" aria-label="Background music" hidden>
+        <button type="button" class="dock-btn" id="m-prev" aria-label="Previous track"><svg viewBox="0 0 24 24" width="20" height="20" fill="currentColor" aria-hidden="true"><path d="M6 5h2v14H6zM20 5v14L9 12z"/></svg></button>
+        <button type="button" class="dock-btn dock-play" id="m-play" aria-label="Play music" aria-pressed="false">
+            <span class="i-play"><svg viewBox="0 0 24 24" width="20" height="20" fill="currentColor" aria-hidden="true"><path d="M8 5v14l11-7z"/></svg></span>
+            <span class="i-pause"><svg viewBox="0 0 24 24" width="20" height="20" fill="currentColor" aria-hidden="true"><path d="M6 5h4v14H6zM14 5h4v14h-4z"/></svg></span>
+        </button>
+        <button type="button" class="dock-btn" id="m-next" aria-label="Next track"><svg viewBox="0 0 24 24" width="20" height="20" fill="currentColor" aria-hidden="true"><path d="M16 5h2v14h-2zM4 5v14l11-7z"/></svg></button>
+        <div class="dock-info">
+            <span class="dock-title" id="m-title"></span>
+            <div class="dock-seek">
+                <span id="m-cur">0:00</span>
+                <input type="range" id="m-seek" min="0" max="100" step="1" value="0" aria-label="Seek">
+                <span id="m-dur">0:00</span>
+            </div>
+        </div>
+    </div>
+    <div id="yt-player" class="yt-player" aria-hidden="true"></div>
 
     <header class="hero" id="Home">
         <div class="scene" aria-hidden="true">
@@ -36,11 +53,11 @@
             <div class="rays"></div>
         </div>
         <div class="hero-copy">
-            <h1>Software Engineer</h1>
-            <p>Josef Marcelino Sijaya. Tech enthusiast, welcome to my personal website.</p>
+            <h1>Marcel’s Journey</h1>
+            <p>Software engineer, one project at a time. Take a look around.</p>
             <div class="actions">
-                <a class="btn" href="./Resume Josef Marcelino Sijaya.pdf" target="_blank">View resume</a>
-                <a class="btn btn-gold" href="#Contact">Contact me</a>
+                <a class="btn btn-gold" href="#About">Begin the journey</a>
+                <a class="btn" href="./Resume Josef Marcelino Sijaya.pdf" target="_blank">Resume</a>
             </div>
         </div>
     </header>
@@ -59,7 +76,10 @@
             <h2>Work experience</h2>
             <div class="journal">
                 <div>
-                    <img src="public/ptintiutamasolusindo.jpg" alt="">
+                    <div class="lanyard lanyard-company" data-lanyard="company">
+                        <img class="portrait" src="public/ptintiutamasolusindo.jpg" alt="PT. Inti Utama Solusindo">
+                        <p class="lanyard-hint" aria-hidden="true">Pull the card</p>
+                    </div>
                     <h3>Backend Engineer</h3>
                     <p>PT. Inti Utama Solusindo (Pharos Group)<br>South Jakarta, Aug 2025 – Feb 2026</p>
                 </div>
@@ -108,5 +128,6 @@
 
     <script src="https://cdn.jsdelivr.net/npm/lenis@1.1.20/dist/lenis.min.js"></script>
     <script src="./script.js"></script>
+    <script type="module" src="./lanyard.js"></script>
 </body>
 </html>

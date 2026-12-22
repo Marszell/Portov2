@@ -91,6 +91,92 @@ document.querySelectorAll('a[href^="#"]').forEach(link => {
     requestAnimationFrame(frame);
 })();
 
+// Background music: official uploads, played through the YouTube player. Nothing plays until the visitor presses play.
+// Paste each track's 11-character YouTube video ID here (the part after "v=" in the link).
+const MUSIC_TRACKS = [
+    { title: 'Say My Name', id: '-ePbSQjKrEE' },
+    { title: 'Another Day in Mondstadt', id: 'O_9_rI8Jyhg' },
+].filter(track => track.id);
+
+(function setupMusic() {
+    const dock = document.getElementById('music');
+    if (!MUSIC_TRACKS.length) return; // nothing configured: the dock stays hidden
+    dock.hidden = false;
+
+    const $ = id => document.getElementById(id);
+    const playBtn = $('m-play'), seek = $('m-seek');
+    let player = null, ready = false, current = 0, wantPlay = false, failures = 0, seeking = false, timer = null;
+
+    const fmt = sec => `${Math.floor(sec / 60)}:${String(Math.floor(sec % 60)).padStart(2, '0')}`;
+    function showTrack() { $('m-title').textContent = MUSIC_TRACKS[current].title; }
+    function showPlaying(on) {
+        playBtn.setAttribute('aria-pressed', on);
+        playBtn.setAttribute('aria-label', on ? 'Pause music' : 'Play music');
+    }
+    function tick() {
+        if (!ready || seeking) return;
+        const duration = player.getDuration() || 0;
+        seek.max = Math.max(1, Math.floor(duration));
+        seek.value = Math.floor(player.getCurrentTime() || 0);
+        $('m-cur').textContent = fmt(player.getCurrentTime() || 0);
+        $('m-dur').textContent = fmt(duration);
+    }
+
+    function loadApi() {
+        if (document.getElementById('yt-api')) return;
+        window.onYouTubeIframeAPIReady = () => {
+            player = new YT.Player('yt-player', {
+                height: '200', width: '200',
+                playerVars: { playsinline: 1, controls: 0, rel: 0 },
+                events: {
+                    onReady: () => { ready = true; player.setVolume(35); if (wantPlay) startTrack(); },
+                    onStateChange: event => {
+                        if (event.data === YT.PlayerState.ENDED) go(1);
+                        if (event.data === YT.PlayerState.PLAYING) { failures = 0; showPlaying(true); tick(); }
+                        if (event.data === YT.PlayerState.PAUSED) showPlaying(false);
+                    },
+                    onError: () => { // video removed or embedding blocked: try the next one
+                        if (++failures >= MUSIC_TRACKS.length) { wantPlay = false; showPlaying(false); dock.hidden = true; return; }
+                        go(1);
+                    },
+                },
+            });
+        };
+        const tag = document.createElement('script');
+        tag.id = 'yt-api';
+        tag.src = 'https://www.youtube.com/iframe_api';
+        document.head.append(tag);
+        timer = setInterval(tick, 500);
+    }
+
+    function startTrack() { player.loadVideoById(MUSIC_TRACKS[current].id); }
+    function go(step) {
+        current = (current + step + MUSIC_TRACKS.length) % MUSIC_TRACKS.length;
+        showTrack();
+        seek.value = 0; $('m-cur').textContent = '0:00';
+        if (wantPlay && ready) startTrack();
+    }
+
+    playBtn.addEventListener('click', () => {
+        wantPlay = !wantPlay;
+        if (wantPlay) {
+            loadApi(); // only loaded once someone asks for music
+            showPlaying(true);
+            if (ready) { player.getPlayerState() === YT.PlayerState.PAUSED ? player.playVideo() : startTrack(); }
+        } else {
+            if (ready) player.pauseVideo();
+            showPlaying(false);
+        }
+    });
+    $('m-prev').addEventListener('click', () => go(-1));
+    $('m-next').addEventListener('click', () => go(1));
+
+    seek.addEventListener('input', () => { seeking = true; $('m-cur').textContent = fmt(+seek.value); });
+    seek.addEventListener('change', () => { if (ready) player.seekTo(+seek.value, true); seeking = false; });
+
+    showTrack();
+})();
+
 //Project data
 const contentData = {
     project: [
