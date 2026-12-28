@@ -177,6 +177,17 @@ const MUSIC_TRACKS = [
     showTrack();
 })();
 
+// Earlier experience: only the newest job shows first.
+(function setupEarlier() {
+    const button = document.getElementById('earlier-btn'), panel = document.getElementById('earlier');
+    button.addEventListener('click', () => {
+        const open = panel.hidden;
+        panel.hidden = !open;
+        button.setAttribute('aria-expanded', open);
+        button.textContent = open ? 'Hide earlier experience' : 'Show earlier experience';
+    });
+})();
+
 //Project data
 const contentData = {
     project: [

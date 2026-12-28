@@ -2,6 +2,12 @@
 import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js';
 
 const CONFIGS = {
+    indomatsumoto: {
+        band: '--color-red', bandInk: '--color-light', frame: '--color-sky', back: '--color-sky', backInk: '--color-night',
+        bandText: 'PT. INDOMATSUMOTO PRESS & DIES  ·  FULLSTACK ENGINEER  ·  ',
+        front: { top: '--color-red', title: 'Indomatsumoto', sub: 'PRESS & DIES', fit: 'contain', bg: '--color-light', zoom: 1.3 },
+        back: { photo: 'public/profile.png', title: 'Josef Marcelino', sub: 'FULLSTACK ENGINEER' },
+    },
     company: {
         band: '--color-blue', bandInk: '--color-light', frame: '--color-blue', back: '--color-blue', backInk: '--color-light',
         bandText: 'PT. INTI UTAMA SOLUSINDO  ·  BACKEND ENGINEER  ·  ',
@@ -76,7 +82,7 @@ async function init(holder, config) {
             const cover = config.front.fit === 'cover';
             if (!cover) { c.fillStyle = faceColor; c.fillRect(40, 110, 560, 560); }
             const pick = cover ? Math.max : Math.min;
-            const s = pick(560 / photo.width, 560 / photo.height);
+            const s = pick(560 / photo.width, 560 / photo.height) * (config.front.zoom || 1);
             c.drawImage(photo, 320 - photo.width * s / 2, 390 - photo.height * s / 2 + (cover ? 40 : 0), photo.width * s, photo.height * s);
             c.restore();
             c.fillStyle = ink;
@@ -239,6 +245,7 @@ async function init(holder, config) {
     // ---- size, visibility, pointer ----
     function resize() {
         const w = holder.clientWidth, h = holder.clientHeight;
+        if (!w || !h) return; // hidden (for example inside a collapsed section)
         renderer.setSize(w, h, false);
         camera.aspect = w / h; camera.updateProjectionMatrix();
         halfW = 3.5 * camera.aspect;
