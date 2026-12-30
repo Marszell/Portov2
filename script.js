@@ -41,10 +41,84 @@ document.querySelectorAll('a[href^="#"]').forEach(link => {
         const target = document.querySelector(link.getAttribute('href'));
         if (!target) return;
         event.preventDefault();
-        if (lenis) lenis.scrollTo(target, { offset: -96 });
-        else target.scrollIntoView();
+        if (lenis) glideTo(pageTop(target));
+        else target.scrollIntoView({ behavior: reduceMotion ? 'auto' : 'smooth' });
     });
 });
+
+function pageTop(element) { return element.getBoundingClientRect().top + window.scrollY; }
+
+// Eased glide to a page position; longer trips take a little more time.
+function glideTo(y) {
+    clearTimeout(settleTimer);
+    const screens = Math.abs(y - window.scrollY) / window.innerHeight;
+    lenis.scrollTo(y, {
+        duration: Math.min(0.9 + screens * 0.15, 1.8),
+        easing: t => (t < 0.5 ? 4 * t ** 3 : 1 - (-2 * t + 2) ** 3 / 2),
+    });
+}
+
+// Elastic sections: scrolling is free inside a section. When it stops between two sections,
+// a small push springs back and a bigger one carries on to the next section's default view.
+let settleTimer = 0;
+(function setupElasticSections() {
+    if (!lenis) return;
+    const PUSH = 60; // px past an edge needed to change section
+    const sections = [...document.querySelectorAll('.hero, .section, .contact')];
+
+    function settle(direction) {
+        if (lenis.isStopped || !direction) return;
+        const y = lenis.targetScroll;
+        const tops = sections.map(pageTop);
+        const next = tops.findIndex(top => top > y + 1);
+        if (next < 1) return;
+        const nextTop = tops[next];
+        // Last resting position of the current section: its end, or its top if it fits on screen.
+        const currentEnd = Math.max(tops[next - 1], nextTop - window.innerHeight);
+        if (y <= currentEnd + 1) return;
+        const goNext = direction > 0 ? y - currentEnd > PUSH : nextTop - y < PUSH;
+        lenis.scrollTo(goNext ? nextTop : currentEnd, { duration: 0.9, easing: t => 1 - (1 - t) ** 4 });
+    }
+    function settleSoon(direction, delay) {
+        clearTimeout(settleTimer);
+        settleTimer = setTimeout(() => settle(direction), delay);
+    }
+
+    window.addEventListener('wheel', event => {
+        if (event.ctrlKey || Math.abs(event.deltaX) > Math.abs(event.deltaY)) return;
+        settleSoon(Math.sign(event.deltaY), 140);
+    }, { passive: true });
+
+    // Touch: wait until the finger is up and the momentum has run out.
+    let touchFrom = null, touching = false;
+    const settleTouch = () => settleSoon(Math.sign(window.scrollY - touchFrom), 160);
+    window.addEventListener('touchstart', () => {
+        clearTimeout(settleTimer);
+        touching = true;
+        touchFrom = window.scrollY;
+    }, { passive: true });
+    const touchDone = event => {
+        if (event.touches.length) return;
+        touching = false;
+        settleTouch();
+    };
+    window.addEventListener('touchend', touchDone, { passive: true });
+    window.addEventListener('touchcancel', touchDone, { passive: true });
+    window.addEventListener('scroll', () => {
+        if (touchFrom === null || touching || lenis.isScrolling === 'smooth') return;
+        settleTouch();
+    }, { passive: true });
+    window.addEventListener('wheel', () => { touchFrom = null; }, { passive: true });
+    window.addEventListener('keydown', () => { touchFrom = null; clearTimeout(settleTimer); });
+})();
+
+// Navbar: open and transparent at the very top, floating pill once scrolled.
+(function setupNavbar() {
+    const navbar = document.querySelector('.navbar');
+    const update = () => navbar.classList.toggle('is-top', window.scrollY < 8);
+    window.addEventListener('scroll', update, { passive: true });
+    update();
+})();
 
 // Animated scene: parallax, drifting motes and glints on the water.
 (function animateScene() {
